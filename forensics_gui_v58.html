@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anti-Forensic Artifact Detector v5.8</title>
+<style>
+:root {
+  --bg:#101114; --panel:#17191d; --panel2:#202329; --line:#303743;
+  --text:#edf1f4; --muted:#9aa6b2; --dim:#6f7b87; --blue:#48b7ff;
+  --green:#61d394; --yellow:#f3c969; --orange:#f28b54; --red:#ff5a66;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; min-height:100vh; color:var(--text);
+  background:linear-gradient(135deg,rgba(72,183,255,.08),transparent 32rem),
+             linear-gradient(315deg,rgba(97,211,148,.08),transparent 28rem),
+             var(--bg);
+  font-family:Segoe UI,Arial,sans-serif;
+}
+button,input { font:inherit; }
+.loading { position:fixed; inset:0; display:grid; place-items:center; background:var(--bg); }
+.loader,.card,.metric,.meta div,.empty,.table-wrap {
+  border:1px solid var(--line); border-radius:8px; background:rgba(23,25,29,.92);
+}
+.loader { width:min(520px,calc(100vw - 42px)); padding:28px; color:var(--muted); }
+.loader h1 { margin:0 0 10px; color:var(--text); font-size:22px; }
+.app { display:none; }
+.shell { display:grid; grid-template-columns:250px 1fr; min-height:100vh; }
+aside {
+  position:sticky; top:0; height:100vh; overflow:auto; padding:20px 14px;
+  border-right:1px solid var(--line); background:rgba(23,25,29,.94);
+}
+.brand { padding:0 10px 16px; border-bottom:1px solid var(--line); }
+.brand h1 { margin:0; font-size:15px; line-height:1.25; letter-spacing:.03em; text-transform:uppercase; }
+.brand span { color:var(--blue); }
+.brand p { margin:8px 0 0; color:var(--muted); font-size:12px; line-height:1.45; }
+.nav-group { margin:18px 10px 8px; color:var(--dim); font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+.nav-item {
+  width:100%; display:flex; align-items:center; gap:10px; border:0; border-radius:6px;
+  padding:10px; color:var(--muted); background:transparent; text-align:left; cursor:pointer;
+}
+.nav-item:hover { background:var(--panel2); color:var(--text); }
+.nav-item.active { background:rgba(72,183,255,.14); color:var(--blue); }
+.count { margin-left:auto; min-width:24px; padding:2px 7px; border-radius:999px; background:var(--yellow); color:#111; font-size:12px; font-weight:800; text-align:center; }
+.count.zero { background:var(--panel2); color:var(--dim); }
+main { padding:26px 30px 44px; overflow:hidden; }
+header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:22px; }
+.title h2 { margin:0; font-size:clamp(24px,3vw,38px); letter-spacing:-.02em; }
+.title p { margin:8px 0 0; color:var(--muted); }
+.meta { min-width:min(440px,100%); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.meta div { padding:10px 12px; }
+.label { display:block; color:var(--dim); font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.value { margin-top:4px; word-break:break-word; }
+.hero { display:grid; grid-template-columns:minmax(220px,340px) 1fr; gap:14px; margin-bottom:20px; }
+.severity { border:1px solid var(--line); border-radius:8px; padding:22px; background:var(--panel); }
+.severity .big { font-size:42px; font-weight:850; letter-spacing:-.04em; }
+.severity .sub { color:var(--muted); margin-top:6px; }
+.bar { height:9px; margin-top:18px; border-radius:99px; background:#0b0c0f; overflow:hidden; }
+.bar span { display:block; height:100%; }
+.chips { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+.chip { border:1px solid var(--line); border-radius:8px; padding:14px; background:rgba(23,25,29,.92); cursor:pointer; }
+.chip:hover { border-color:var(--blue); }
+.chip b { display:block; font-size:24px; }
+.chip span { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+.panel { display:none; }
+.panel.active { display:block; }
+.section-head { display:flex; justify-content:space-between; gap:18px; margin:24px 0 12px; }
+.section-head h3 { margin:0; font-size:20px; }
+.section-head p { margin:5px 0 0; color:var(--muted); }
+.toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.search { flex:1; min-width:220px; padding:10px 12px; border:1px solid var(--line); border-radius:6px; color:var(--text); background:var(--panel); outline:none; }
+.filter { border:1px solid var(--line); border-radius:6px; padding:9px 12px; color:var(--muted); background:var(--panel); cursor:pointer; }
+.filter.active,.filter:hover { color:var(--blue); border-color:var(--blue); }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:14px; }
+.metric { padding:16px; }
+.metric b { display:block; font-size:28px; }
+.metric span { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+.cards { display:grid; gap:10px; }
+.card { overflow:hidden; }
+.card.critical { border-left:4px solid var(--red); }
+.card.high { border-left:4px solid var(--orange); }
+.card.medium { border-left:4px solid var(--yellow); }
+.card.low { border-left:4px solid var(--green); }
+.card-head { width:100%; display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px; border:0; padding:13px 15px; color:var(--text); background:transparent; text-align:left; cursor:pointer; }
+.card-head:hover { background:rgba(255,255,255,.035); }
+.card-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:750; }
+.badges { display:flex; gap:6px; flex-wrap:wrap; justify-content:end; }
+.badge { display:inline-flex; align-items:center; min-height:22px; padding:3px 8px; border-radius:999px; background:var(--panel2); font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.badge.critical { background:rgba(255,90,102,.28); border:1px solid rgba(255,90,102,.6); }
+.badge.high { background:rgba(242,139,84,.24); border:1px solid rgba(242,139,84,.6); }
+.badge.medium { color:#111; background:var(--yellow); }
+.badge.low { color:#111; background:var(--green); }
+.card-body { display:none; padding:0 15px 15px; border-top:1px solid var(--line); }
+.card.open .card-body { display:block; }
+.kv { display:grid; grid-template-columns:150px 1fr; gap:7px 12px; padding-top:12px; font-size:14px; }
+.k { color:var(--dim); }
+.v { word-break:break-word; }
+.path { color:var(--blue); }
+.warn { color:var(--yellow); }
+.bad { color:var(--red); }
+.good { color:var(--green); }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; min-width:620px; }
+th,td { padding:11px 13px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+th { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.08em; background:var(--panel2); }
+tr:last-child td { border-bottom:0; }
+.cluster { display:grid; grid-template-columns:110px 1fr 90px; align-items:center; gap:10px; margin:8px 0; }
+.track { height:14px; border-radius:99px; background:#0b0c0f; overflow:hidden; }
+.fill { height:100%; background:var(--blue); }
+.fill.spike { background:var(--red); }
+.empty { padding:28px; color:var(--muted); text-align:center; }
+.alert { margin-bottom:12px; padding:14px 16px; border:1px solid rgba(243,201,105,.6); border-radius:8px; color:var(--yellow); background:rgba(243,201,105,.08); }
+.alert.critical { border-color:rgba(255,90,102,.65); color:var(--red); background:rgba(255,90,102,.08); }
+code { color:var(--blue); word-break:break-word; }
+@media (max-width:920px) {
+  .shell,.hero { grid-template-columns:1fr; }
+  aside { position:static; height:auto; }
+  main { padding:20px; }
+  header { flex-direction:column; }
+  .meta { grid-template-columns:1fr; min-width:0; }
+  .kv { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<div class="loading" id="loading">
+  <div class="loader">
+    <h1>Anti-Forensic Artifact Detector v5.8</h1>
+    <p>Loading report data. Run the Python tool first, then open this page with a report URL hash or place report.json beside it.</p>
+  </div>
+</div>
+<div class="app" id="app">
+  <div class="shell">
+    <aside>
+      <div class="brand">
+        <h1>Artifact Detector <span>v5.8</span></h1>
+        <p>MFT, USN, $LogFile, EVTX, Prefetch, Registry, and correlation review.</p>
+      </div>
+      <div id="nav"></div>
+    </aside>
+    <main>
+      <header>
+        <div class="title">
+          <h2>Forensic Report</h2>
+          <p id="subtitle">Current anti-forensic artifact analysis.</p>
+        </div>
+        <div class="meta" id="meta"></div>
+      </header>
+      <section class="hero" id="hero"></section>
+      <div id="panels"></div>
+    </main>
+  </div>
+</div>
+<script>
+let R=null,currentPanel="overview";
+const sections=[["Dashboard","overview","Overview"],["Dashboard","correlation","Correlation"],["Analysis","timestomp","Timestomping"],["Analysis","rollback","Clock Rollback"],["Analysis","wiping","Wiping Tools"],["Analysis","bulk","Bulk Deletion"],["Artifacts","usn","USN Journal"],["Artifacts","logfile","$LogFile"],["System","events","Event Logs"],["System","prefetch","Prefetch"],["System","registry","Registry / NTP"]];
+const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
+const safe=v=>String(v??"-").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const num=v=>Number.isFinite(Number(v))?Number(v):0,arr=v=>Array.isArray(v)?v:[];
+const fd=v=>{const s=String(v??"");return(!s||s==="N/A"||s==="None"||s==="?")?"-":s.replace("T"," ").split(".")[0]};
+const color=s=>({critical:"var(--red)",high:"var(--orange)",medium:"var(--yellow)",low:"var(--green)"}[s]||"var(--dim)");
+const bcls=s=>["critical","high","medium","low"].includes(s)?s:"low";
+function severityOf(x={}){if(x.severity==="critical"||["EXTREME","CONFIRMED","FUTURE_USER_TS"].includes(x.verdict)||x.corroborated)return"critical";if(x.severity==="high"||x.verdict==="HIGH_DELTA"||x.sensitive)return"high";if(x.severity==="medium"||x.verdict==="CORROBORATED")return"medium";return"low"}
+function isPriority(x={}){return x.kind==="wiping"||x.corroborated||["EXTREME","CONFIRMED","FUTURE_USER_TS"].includes(x.verdict)||["critical"].includes(x.severity)||["sdelete_rename_pattern","sdelete_execution","wiping_tool_execution","system_time_changed","event_log_cleared","ps_log_clear_command","suspicious_process","suspicious_service_install","mass_si_attribute_change","logfile_sensitive_delete"].includes(x.type)}
+function priorityFindings(){return allFindings().filter(isPriority)}
+function allFindings(){const f=R.findings||{};return[...arr(f.timestomping),...arr(f.rollback),...arr(f.wiping).map(x=>({...x,kind:"wiping"})),...arr(f.usn_journal),...arr(f.logfile),...arr(f.evtx),...arr(f.correlation)]}
+function overallSeverity(){const p=priorityFindings();if(p.some(x=>severityOf(x)==="critical"))return"critical";if(p.some(x=>severityOf(x)==="high"))return"high";if(p.length||R.summary?.prefetch_cleared)return"medium";return"low"}
+function countFor(id){const s=R.summary||{},f=R.findings||{};return num({overview:priorityFindings().length,correlation:s.correlation_hits,timestomp:arr(f.timestomping).filter(isPriority).length,rollback:s.rollback_corroborated||0,wiping:s.wiping_tools_found,bulk:num(s.deletion_pct)>40?1:0,usn:arr(f.usn_journal).filter(isPriority).length,logfile:arr(f.logfile).filter(isPriority).length,events:arr(f.evtx).filter(isPriority).length,prefetch:s.prefetch_cleared?1:arr(f.prefetch?.suspicious).length,registry:arr(f.registry).filter(x=>!x.ok).length}[id])}
+function setPanel(id){currentPanel=id;$$(".panel").forEach(p=>p.classList.toggle("active",p.id==="panel-"+id));$$(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.panel===id))}
+function toggleCard(btn){btn.closest(".card").classList.toggle("open")}
+function filterCards(id,mode,btn){const p=$("#panel-"+id);p.querySelectorAll(".filter").forEach(b=>b.classList.toggle("active",b===btn));p.querySelectorAll(".card").forEach(c=>{c.style.display=mode==="all"||mode==="priority"&&c.dataset.priority==="true"?"":"none"})}
+function wireSearch(id){const i=$("#search-"+id);if(!i)return;i.addEventListener("input",()=>{const q=i.value.toLowerCase();$("#panel-"+id).querySelectorAll(".card").forEach(c=>c.style.display=c.textContent.toLowerCase().includes(q)?"":"none")})}
+function kv(rows){return`<div class="kv">${rows.filter(r=>r[1]!==undefined&&r[1]!==null&&r[1]!=="").map(([k,v,c=""])=>`<div class="k">${safe(k)}</div><div class="v ${c}">${safe(v)}</div>`).join("")}</div>`}
+function badges(items){return`<div class="badges">${items.filter(x=>x&&x[0]).map(([l,s])=>`<span class="badge ${bcls(s)}">${safe(l)}</span>`).join("")}</div>`}
+function card(title,sev,badgeItems,rows,note,priority=false){return`<article class="card ${sev}" data-severity="${sev}" data-priority="${priority}" style="${priority?"":"display:none"}"><button class="card-head" onclick="toggleCard(this)"><span class="card-title">${safe(title)}</span>${badges(badgeItems)}</button><div class="card-body">${kv(rows)}${note?`<div class="kv"><div class="k">Note</div><div class="v warn">${safe(note)}</div></div>`:""}</div></article>`}
+function renderMeta(){const m=R.meta||{};$("#subtitle").textContent=`Generated ${m.generated_at||"after analysis"} on ${m.hostname||"unknown host"}.`;$("#meta").innerHTML=[["Host",m.hostname||"?"],["Admin",m.admin?"Yes":"No"],["NTP",m.ntp_synced?"Synced":"Not synced"],["OS Install",m.os_install_date||"?"],["Generated",m.generated_at||"?"],["Tool Version",m.tool_version||"5.8"]].map(([k,v])=>`<div><span class="label">${safe(k)}</span><div class="value">${safe(v)}</div></div>`).join("")}
+function renderHero(){const s=R.summary||{},sev=overallSeverity(),total=priorityFindings().length,raw=allFindings().length,width={critical:100,high:72,medium:45,low:18}[sev];const chips=[["Timestomp",countFor("timestomp"),"timestomp"],["Rollback",s.rollback_corroborated,"rollback"],["Wiping",s.wiping_tools_found,"wiping"],["Deleted",`${s.deletion_pct||0}%`,"bulk"],["Logs",s.logs_cleared,"events"],["USN",countFor("usn"),"usn"],["$LogFile",countFor("logfile"),"logfile"],["EVTX",countFor("events"),"events"],["Correlated",s.correlation_hits,"correlation"]];$("#hero").innerHTML=`<div class="severity"><span class="label">Priority Evidence</span><div class="big" style="color:${color(sev)}">${safe(sev.toUpperCase())}</div><div class="sub">${total} priority item(s), filtered from ${raw} raw finding(s). Use All findings in each tab for review.</div><div class="bar"><span style="background:${color(sev)};width:${width}%"></span></div></div><div class="chips">${chips.map(([l,v,p])=>`<div class="chip" onclick="setPanel('${p}')"><b style="color:${num(v)||parseFloat(v)?"var(--blue)":"var(--green)"}">${safe(v??0)}</b><span>${safe(l)}</span></div>`).join("")}</div>`}
+function renderNav(){let last="";$("#nav").innerHTML=sections.map(([g,id,l])=>{const gh=g!==last?`<div class="nav-group">${safe(g)}</div>`:"";last=g;const c=countFor(id);return`${gh}<button class="nav-item" data-panel="${id}" onclick="setPanel('${id}')"><span>${safe(l)}</span><span class="count ${c?"":"zero"}">${c}</span></button>`}).join("")}
+function section(t,sub,body){return`<div class="section-head"><div><h3>${safe(t)}</h3><p>${safe(sub)}</p></div></div>${body}`}
+function listPanel(id,t,sub,findings,mapper){const xs=arr(findings),pc=xs.filter(isPriority).length;const body=xs.length?`<div class="toolbar"><input class="search" id="search-${id}" placeholder="Search this section"><button class="filter active" onclick="filterCards('${id}','priority',this)">Priority</button><button class="filter" onclick="filterCards('${id}','all',this)">All findings</button></div>${pc?``:`<div class="alert">No priority findings in this section. Use All findings to inspect raw/noisy candidates.</div>`}<div class="cards">${xs.map(mapper).join("")}</div>`:`<div class="empty">No findings in this section.</div>`;return section(t,`${sub} - showing ${pc} priority of ${xs.length} raw finding(s)`,body)}
+function timestompCard(f){const s=severityOf(f);return card(f.file||"Unknown file",s,[[String(f.verdict||"Finding").replace(/_/g," "),s],[f.delta_days!==undefined?`Delta ${f.delta_days}d`:"","low"],[f.sensitive?"Sensitive":"","high"]],[["Path",f.path,"path"],["Verdict",String(f.verdict||"").replace(/_/g," "),"bad"],["SI Created",fd(f.si_created),"bad"],["FN Created",fd(f.fn_created)],["SI Modified",fd(f.si_modified)],["FN Modified",fd(f.fn_modified)],["USN First",fd(f.usn_first),"warn"],["Delta",f.delta_days!==undefined?`${f.delta_days} days`:""]],f.note,isPriority(f))}
+function rollbackCard(f){const s=severityOf(f);return card(f.file||"Unknown file",s,[[f.corroborated?"Corroborated":"Candidate",f.corroborated?"critical":"medium"],[f.gap_days!==undefined?`Gap ${f.gap_days}d`:"","low"],[f.sensitive?"Sensitive":"","high"]],[["Path",f.path,"path"],["SI Created",fd(f.si_created),"bad"],["SI Modified",fd(f.si_modified)],["SI Accessed",fd(f.si_accessed)],["FN Created",fd(f.fn_created),"warn"],["Gap",f.gap_days!==undefined?`${f.gap_days} days`:""],["Corroborated",f.corroborated?"Yes - FN timestamp supports real date":"No",f.corroborated?"bad":"good"]],null,isPriority(f))}
+function wipingCard(f){return card(f.file||"Wiping artifact","critical",[[f.in_use?"Active":"Deleted",f.in_use?"critical":"medium"]],[["Path",f.path,"path"],["MFT Status",f.in_use?"Active on disk":"Deleted record"]],null,true)}
+function artifactCard(f){const s=severityOf(f);return card((f.type||"artifact").replace(/_/g," "),s,[[f.count?`${f.count} record(s)`:"","low"],[s,s]],[["File",f.file],["Path",f.path,"path"],["Timestamp",fd(f.timestamp),"warn"],["Reason",f.reason],["Detail",f.detail]],null,isPriority(f))}
+function eventCard(f){const s=severityOf(f);return card(f.detail||f.type||"Event log finding",s,[[f.event_id?`Event ${f.event_id}`:"","low"],[s,s]],[["Type",(f.type||"").replace(/_/g," ")],["Channel",f.channel,"path"],["Timestamp",fd(f.timestamp),"warn"],["Process",f.process,"bad"],["File",f.file],["Detail",f.detail]],null,isPriority(f))}
+function correlationHTML(){const xs=arr(R.findings?.correlation);return xs.length?section("Cross-Artifact Correlation",`${xs.length} correlated finding(s)`,`<div class="cards">${xs.map(c=>card(c.title||c.rule||"Correlation",severityOf(c),[[c.rule||"Rule","low"],[c.severity||"finding",severityOf(c)]],[["Rule",c.rule],["Timestamp",fd(c.timestamp),"warn"],["Sources",arr(c.sources).join(", ")],["Files",arr(c.files).slice(0,10).join(", "),"path"],["Detail",c.detail]],null,true)).join("")}</div>`):section("Cross-Artifact Correlation","Highest-confidence multi-source evidence",`<div class="empty">No cross-artifact correlations found.</div>`)}
+function overviewHTML(){const s=R.summary||{},f=R.findings||{},reg=arr(f.registry).filter(x=>!x.ok);const rows=[["Correlated Findings",s.correlation_hits,"correlation",num(s.correlation_hits)?"critical":"low"],["Timestomping",s.timestomping_count,"timestomp",num(s.timestomping_count)?"high":"low"],["Clock Rollback",`${s.rollback_corroborated||0} corroborated / ${s.rollback_count||0} raw`,"rollback",num(s.rollback_corroborated)?"critical":"low"],["Wiping Tools",s.wiping_tools_found,"wiping",num(s.wiping_tools_found)?"critical":"low"],["Deleted MFT Records",`${s.deleted_records||0} (${s.deletion_pct||0}%)`,"bulk",num(s.deletion_pct)>20?"high":"low"],["Prefetch",s.prefetch_cleared?"Cleared":`${s.prefetch_count||f.prefetch?.count||0} files`,"prefetch",s.prefetch_cleared?"high":"low"],["Event Logs",`${s.logs_cleared||0} cleared / ${s.evtx_anomalies||0} findings`,"events",num(s.logs_cleared)||num(s.evtx_anomalies)?"high":"low"],["USN Journal",s.usn_anomalies,"usn",num(s.usn_anomalies)?"high":"low"],["$LogFile",s.logfile_anomalies,"logfile",num(s.logfile_anomalies)?"medium":"low"],["Registry / NTP",`${reg.length} issue(s)`,"registry",reg.length?"medium":"low"]];const alerts=[];if(!R.meta?.ntp_synced)alerts.push(`<div class="alert">NTP is not synchronized. Source: <code>${safe(R.meta?.ntp_source||"Unknown")}</code>. Last sync: <code>${safe(R.meta?.ntp_last_sync||"Never")}</code>.</div>`);if(num(s.correlation_hits))alerts.push(`<div class="alert critical">${safe(s.correlation_hits)} cross-artifact correlation(s) found. Review the Correlation tab first.</div>`);return section("Finding Summary","Counts generated by Anti_Forensic_Artifact_Detection_Tool.py v5.8",`${alerts.join("")}<div class="table-wrap"><table><thead><tr><th>Category</th><th>Result</th><th>Severity</th></tr></thead><tbody>${rows.map(([n,v,p,se])=>`<tr onclick="setPanel('${p}')" style="cursor:pointer"><td>${safe(n)}</td><td>${safe(v)}</td><td style="color:${color(se)}">${safe(se.toUpperCase())}</td></tr>`).join("")}</tbody></table></div>`)}
+function bulkHTML(){const bd=R.findings?.bulk_deletion||{},cs=arr(bd.clusters),mx=Math.max(1,...cs.map(c=>num(c.count)));return section("Bulk Deletion","MFT deletion totals and top date clusters",`<div class="metrics"><div class="metric"><b>${safe(bd.total||0)}</b><span>Total MFT Records</span></div><div class="metric"><b>${safe(bd.deleted||0)}</b><span>Deleted Records</span></div><div class="metric"><b>${safe(bd.pct||0)}%</b><span>Deletion Rate</span></div></div><div class="card" style="padding:16px">${cs.length?cs.map(c=>`<div class="cluster"><div>${safe(c.date)}</div><div class="track"><div class="fill ${c.spike?"spike":""}" style="width:${Math.max(3,Math.round(num(c.count)/mx*100))}%"></div></div><div>${safe(c.count)}</div></div>`).join(""):`<div class="empty">No deletion clusters available.</div>`}</div>`)}
+function eventsHTML(){const ev=R.findings?.event_logs||{},cleared=arr(ev.cleared_logs),ps=arr(ev.ps_clearing_commands),cards=arr(R.findings?.evtx).map(eventCard).join("");return section("Event Logs","EVTX file audit, PowerShell history, and EvtxECmd findings",`<div class="metrics"><div class="metric"><b>${safe(ev.total_evtx_files||0)}</b><span>EVTX Files</span></div><div class="metric"><b>${safe(ev.total_size_mb||0)} MB</b><span>Total Size</span></div><div class="metric"><b>${safe(cleared.length)}</b><span>Cleared Logs</span></div><div class="metric"><b>${safe(arr(R.findings?.evtx).length)}</b><span>Parsed Findings</span></div></div>${ps.length?`<div class="alert critical">PowerShell history includes log-clearing command(s): <code>${safe(ps.join(", "))}</code></div>`:""}${cards?`<div class="cards">${cards}</div>`:`<div class="empty">No event log findings.</div>`}`)}
+function prefetchHTML(){const pf=R.findings?.prefetch||{};return section("Prefetch","Windows execution history and wiping-tool prefetch names",`<div class="${pf.cleared?"alert critical":"alert"}">${pf.exists===false?"Prefetch folder was not found or could not be scanned.":pf.cleared?"Prefetch appears cleared: zero .pf files found.":`${safe(pf.count||0)} .pf files present.`}</div>${pf.error?`<div class="alert">${safe(pf.error)}</div>`:""}${arr(pf.suspicious).length?`<div class="cards">${arr(pf.suspicious).map(n=>card(n,"critical",[["Wiping tool","critical"]],[["Prefetch file",n]])).join("")}</div>`:`<div class="empty">No suspicious prefetch filenames detected.</div>`}`)}
+function registryHTML(){const xs=arr(R.findings?.registry);return xs.length?section("Registry / NTP","EventLog, Prefetch, W32Time, USN Journal, and NTP status",`<div class="table-wrap"><table><thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead><tbody>${xs.map(c=>`<tr><td>${safe(c.name)}</td><td style="color:${c.ok?"var(--green)":"var(--red)"}">${c.ok?"OK":"Alert"}</td><td>${safe(c.detail)}</td></tr>`).join("")}</tbody></table></div>`):section("Registry / NTP","System configuration checks",`<div class="empty">No registry findings available.</div>`)}
+function renderPanels(){const f=R.findings||{},html={overview:overviewHTML(),correlation:correlationHTML(),timestomp:listPanel("timestomp","Timestomping","4-tier detection: EXTREME, CONFIRMED, FUTURE_USER_TS, HIGH_DELTA",f.timestomping,timestompCard),rollback:listPanel("rollback","Clock Rollback","SI_Created much earlier than SI_Modified",f.rollback,rollbackCard),wiping:listPanel("wiping","Wiping Tools","MFT filenames matching secure deletion patterns",f.wiping,wipingCard),bulk:bulkHTML(),usn:listPanel("usn","USN Journal","$UsnJrnl:$J anomalies",f.usn_journal,artifactCard),logfile:listPanel("logfile","$LogFile","NTFS transaction log anomalies",f.logfile,artifactCard),events:eventsHTML(),prefetch:prefetchHTML(),registry:registryHTML()};$("#panels").innerHTML=sections.map(([,id])=>`<section class="panel" id="panel-${id}">${html[id]}</section>`).join("");["timestomp","rollback","wiping","usn","logfile"].forEach(wireSearch)}
+async function loadReport(){const hash=decodeURIComponent(location.hash.slice(1));const urls=hash?[hash,"./report.json","http://127.0.0.1:8765/report.json"]:["./report.json","http://127.0.0.1:8765/report.json"];for(const u of urls){try{const r=await fetch(u,{cache:"no-store"});if(r.ok){R=await r.json();return}}catch(e){}}}
+async function init(){await loadReport();if(!R){$("#loading").innerHTML=`<div class="loader"><h1>Report not found</h1><p>Run the Python detector first, then open this GUI as <code>forensics_gui_v58.html#http://127.0.0.1:8765/report.json</code>, or place <code>report.json</code> beside this HTML file.</p></div>`;return}renderMeta();renderHero();renderNav();renderPanels();$("#loading").style.display="none";$("#app").style.display="block";setPanel(currentPanel)}
+init();
+</script>
+</body>
+</html>
