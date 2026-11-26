@@ -237,10 +237,6 @@ This tool is intended for **lawful digital forensic, incident response, and educ
 **Rudransh Singh**
 M.Sc. Digital Forensic & Information Security — National Forensic Sciences University, Gandhinagar
 
-<!-- Add your links, e.g. LinkedIn / GitHub -->
 
 ---
 
-## 📄 License
-
-Choose a license before publishing (e.g., [MIT](https://choosealicense.com/licenses/mit/)) and add a `LICENSE` file to the repo.
